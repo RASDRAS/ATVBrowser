@@ -2,6 +2,14 @@
 
 A community browser appliance for jailbroken Apple TV 3, written in Objective-C and integrated with the legacy BackRow interface. The application is experimental and uses the system's legacy `UIWebView`/WebKit engine.
 
+## Why this project exists
+
+ATVBrowser began with a practical question: can an Apple TV 3, a device whose software is based on iOS 8, still be useful for browsing the web from a television with its original remote? The aim is to explore the limits of this hardware and make browsing as usable as possible without pretending that software changes can turn its old WebKit engine into a current browser.
+
+The project is built as a native BackRow appliance rather than a web page or a companion server. Its Objective-C code targets ARMv7 and the iOS 8.4 SDK, uses BackRow-compatible controller integration, and renders web content with the system UIWebView/WebKit. The interface is designed for directional remote navigation, with a custom on-screen keyboard, URL/search entry, favorites, history, and a loading indicator. A phone-assisted URL entry service is available on the local network. Compatibility work includes a fetch polyfill injected into HTML responses; the app also has a native playback path for selected direct media URLs.
+
+The original goals were broader than the currently verified feature set: improve navigation and text entry, make modern pages more readable and interactive, investigate video playback, and explore ways for a phone to provide input. A Brave-style ad blocker and a newer system WebKit/driver were discussed as possible directions, but they are not implemented. Modern site compatibility remains limited by the Apple TV's system WebKit, JavaScript APIs, TLS stack, codecs, and memory. The project is an experiment in extending a legacy device, not a claim that every contemporary site or streaming service will work.
+
 ## Current status
 
 This project is an experimental hobby project. It has been built for Apple TV 3 (`armv7`, Apple TV Software 7.x / iOS 8.4 SDK). Compatibility with modern websites is limited by the WebKit, JavaScript, TLS, codec, and memory capabilities of the device. A desktop User-Agent does not update the rendering engine. Video playback support is limited and site-specific streaming services may not work.
