@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key>
+	<string>ATVBrowser</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.atvbrowser.appliance</string>
+	<key>CFBundleName</key>
+	<string>Browser</string>
+	<key>CFBundleDisplayName</key>
+	<string>Browser</string>
+	<key>CFBundlePackageType</key>
+	<string>BNDL</string>
+	<key>CFBundleSignature</key>
+	<string>fnrw</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.3.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.3.0</string>
+	<key>CFBundleSupportedPlatforms</key>
+	<array>
+		<string>iPhoneOS</string>
+	</array>
+	<key>LSRequiresIPhoneOS</key>
+	<string>1</string>
+	<key>MinimumOSVersion</key>
+	<string>8.0</string>
+	<key>NSPrincipalClass</key>
+	<string>ATVBrowserAppliance</string>
+	<key>FRApplianceName</key>
+	<string>Browser</string>
+	<key>FRApplianceDataSourceType</key>
+	<string>All</string>
+	<key>FRAppliancePreferedOrderValue</key>
+	<integer>2</integer>
+	<key>FRRemoteAppliance</key>
+	<true/>
+	<key>FRHideIfNoCategories</key>
+	<false/>
+	<key>BLForceLegacyNav</key>
+	<false/>
+</dict>
+</plist>
