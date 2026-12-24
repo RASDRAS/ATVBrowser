@@ -12,7 +12,7 @@ HDRS      := $(wildcard Kit/*/*.h App/*/*.h)
 OBJS      := $(patsubst %.m,build/obj/%.o,$(SRCS))
 INCLUDES  := $(addprefix -I,$(sort $(dir $(HDRS))))
 
-CFLAGS    := $(TARGET) -fobjc-arc -Os -g -Wall -Wno-unused-function $(INCLUDES)
+CFLAGS    := $(TARGET) -fobjc-arc -Os -Wall -Wno-unused-function $(INCLUDES)
 
 LDFLAGS   := $(TARGET) -mlinker-version=242 -fuse-ld=$(LD64) -bundle -Wl,-w \
              -framework Foundation \

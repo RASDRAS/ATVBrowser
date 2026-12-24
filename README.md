@@ -36,6 +36,8 @@ The appliance bundle is created at `build/ATVBrowser.frappliance`.
 
 ## Install
 
+For a prebuilt experimental package, see the [GitHub Releases](https://github.com/RASDRAS/ATVBrowser/releases) page. Download the `.tar.gz` appliance archive and transfer/install it as shown below. This community build has not been validated on other Apple TV 3 devices.
+
 Replace `<APPLE_TV_IP>` with the address of your Apple TV. Build first, then run these commands on the Mac:
 
 ```sh
