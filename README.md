@@ -1,93 +1,153 @@
-# ATVBrowser
+<p align="center">
+  <img src="App/Resources/Browser.png" alt="ATVBrowser icon" width="320">
+</p>
 
-A community browser appliance for jailbroken Apple TV 3, written in Objective-C and integrated with the legacy BackRow interface. The application is experimental and uses the system's legacy `UIWebView`/WebKit engine.
+<h1 align="center">ATVBrowser</h1>
 
-## Why this project exists
+<p align="center">
+  A homebrew web browser experiment for the jailbroken Apple TV 3.<br>
+  Built in Objective-C for BackRow, the TV screen, and the original remote.
+</p>
 
-ATVBrowser began with a practical question: can an Apple TV 3, a device whose software is based on iOS 8, still be useful for browsing the web from a television with its original remote? The aim is to explore the limits of this hardware and make browsing as usable as possible without pretending that software changes can turn its old WebKit engine into a current browser.
+<p align="center">
+  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1"><img alt="Experimental release v0.3.4-rc.1" src="https://img.shields.io/badge/release-v0.3.4--rc.1-orange?style=flat-square"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
+  <img alt="Apple TV 3, ARMv7" src="https://img.shields.io/badge/device-Apple%20TV%203%20%7C%20ARMv7-555?style=flat-square">
+</p>
 
-The project is built as a native BackRow appliance rather than a web page or a companion server. Its Objective-C code targets ARMv7 and the iOS 8.4 SDK, uses BackRow-compatible controller integration, and renders web content with the system UIWebView/WebKit. The interface is designed for directional remote navigation, with a custom on-screen keyboard, URL/search entry, favorites, history, and a loading indicator. A phone-assisted URL entry service is available on the local network. Compatibility work includes a fetch polyfill injected into HTML responses; the app also has a native playback path for selected direct media URLs.
+<p align="center">
+  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1">Download the experimental build</a>
+  · <a href="#compatibility-and-limitations">Compatibility</a>
+  · <a href="#install-or-build">Install or build</a>
+</p>
 
-The original goals were broader than the currently verified feature set: improve navigation and text entry, make modern pages more readable and interactive, investigate video playback, and explore ways for a phone to provide input. A Brave-style ad blocker and a newer system WebKit/driver were discussed as possible directions, but they are not implemented. Modern site compatibility remains limited by the Apple TV's system WebKit, JavaScript APIs, TLS stack, codecs, and memory. The project is an experiment in extending a legacy device, not a claim that every contemporary site or streaming service will work.
+> [!WARNING]
+> This is an experimental project for a **jailbroken Apple TV 3**. It uses the device's old `UIWebView`/WebKit engine, so many modern websites will render incorrectly or fail to load. The current build was compiled, but has not been validated across other Apple TV 3 devices. Read the limitations and installation notes before installing.
 
-## Current status
+## What it does
 
-This project is an experimental hobby project. It has been built for Apple TV 3 (`armv7`, Apple TV Software 7.x / iOS 8.4 SDK). Compatibility with modern websites is limited by the WebKit, JavaScript, TLS, codec, and memory capabilities of the device. A desktop User-Agent does not update the rendering engine. Video playback support is limited and site-specific streaming services may not work.
+ATVBrowser explores whether the Apple TV 3 can still be useful for simple web browsing from the couch. It is a native BackRow appliance, not a modern browser engine or a web page running on another computer.
 
-The browser currently includes a remote-controlled home screen, URL/search entry, favorites and history, an on-screen keyboard, phone-assisted URL entry on the local network, legacy web rendering, diagnostic logging, and direct-media playback support for selected formats. Features and stability vary by firmware and site; please report tested device/firmware and reproducible steps in issues.
+- Remote-controlled home screen with URL entry, favorites, and history.
+- On-screen keyboard and a phone-assisted way to enter an address from the same local network.
+- Legacy web rendering through the system `UIWebView`/WebKit.
+- Back, forward, reload, and a page-loading indicator.
+- Experimental playback for some direct media URLs through the system media framework.
+- A small compatibility adapter for `fetch` on some pages.
 
-## Requirements
+The aim is to make the old device as usable as its system software allows, and to document what works so other people can test and improve it. This project does not include a newer WebKit, video drivers, a Brave-style ad blocker, or guarantees for current streaming sites.
 
-- Jailbroken Apple TV 3 with Apple TV Software 7.x and a loader that supports third-party `.frappliance` bundles.
-- SSH access to the Apple TV for installation.
-- A Mac with Xcode command-line tools, an iPhoneOS 8.4 SDK, `ld64-242`, and `ldid` for building from source.
-- The Makefile expects the toolchain at `../toolchain` by default; override it with `TOOLCHAIN=/path/to/toolchain`.
+## Compatibility and limitations
 
-## Build
+| Area | Details |
+| --- | --- |
+| Device | Apple TV 3 (`AppleTV3,2`) |
+| System | Jailbroken Apple TV Software 7.x, with a compatible appliance loader |
+| CPU target | ARMv7 |
+| Browser engine | System `UIWebView` / WebKit; the exact version depends on device firmware |
+| Modern websites | Best effort. New JavaScript APIs, CSS, TLS requirements, certificates, memory use, or site-specific checks can prevent a page from working |
+| Video | Limited to media formats and direct URLs the system can play. A site's embedded player, DRM, or streaming setup may not work |
 
-From the repository root:
+Changing the User-Agent can affect which page a site serves, but it does not upgrade WebKit, TLS, codecs, or the operating system. A blank page can therefore be a platform limitation even when the address opens.
+
+## Install or build
+
+### Install the prebuilt package
+
+Download the `.tar.gz` archive and its `.sha256` file from the [v0.3.4-rc.1 release](https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1). The archive contains the `.frappliance` bundle; the checksum lets you verify the download.
+
+You need a jailbroken Apple TV 3, SSH access, and a compatible loader. The commands below download and verify the archive, transfer it to the Apple TV, preserve the current appliance, then install the new one. Keep the backup until you have checked the new build on the device.
+
+<details>
+<summary>Show Mac and Apple TV install commands</summary>
+
+On the Mac, download the release archive and check that its SHA-256 matches the published value:
 
 ```sh
-make clean
-make TOOLCHAIN="/path/to/atv-toolchain"
+curl -fL "https://github.com/RASDRAS/ATVBrowser/releases/download/v0.3.4-rc.1/ATVBrowser-0.3.4-rc.1.tar.gz" -o /tmp/ATVBrowser-0.3.4-rc.1.tar.gz
+shasum -a 256 /tmp/ATVBrowser-0.3.4-rc.1.tar.gz
 ```
 
-The appliance bundle is created at `build/ATVBrowser.frappliance`.
+Expected SHA-256:
 
-## Install
+```text
+8c306e34e06bcdbe5e7ad779e54244d4fd38def5e9aad2533e781acc6ae4ef6c
+```
 
-For a prebuilt experimental package, see the [GitHub Releases](https://github.com/RASDRAS/ATVBrowser/releases) page. Download the `.tar.gz` appliance archive and transfer/install it as shown below. This community build has not been validated on other Apple TV 3 devices.
-
-Replace `<APPLE_TV_IP>` with the address of your Apple TV. Build first, then run these commands on the Mac:
+Transfer the archive and connect to the Apple TV, replacing `<APPLE_TV_IP>` with its address:
 
 ```sh
-tar -czf /tmp/ATVBrowser-install.tar.gz -C build ATVBrowser.frappliance
-scp -O -o HostKeyAlgorithms=+ssh-rsa /tmp/ATVBrowser-install.tar.gz root@<APPLE_TV_IP>:/tmp/ATVBrowser-install.tar.gz
+scp -O -o HostKeyAlgorithms=+ssh-rsa /tmp/ATVBrowser-0.3.4-rc.1.tar.gz root@<APPLE_TV_IP>:/tmp/ATVBrowser-0.3.4-rc.1.tar.gz
 ssh -o HostKeyAlgorithms=+ssh-rsa root@<APPLE_TV_IP>
 ```
 
-On the Apple TV shell:
+On the Apple TV SSH session, run:
 
 ```sh
-ARCHIVE="/tmp/ATVBrowser-install.tar.gz"
+set -e
+ARCHIVE="/tmp/ATVBrowser-0.3.4-rc.1.tar.gz"
 DEST="/Applications/AppleTV.app/Appliances/ATVBrowser.frappliance"
-STAGE="${DEST}.staging.$(date +%Y%m%d-%H%M%S)"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+STAGE="${DEST}.staging.${STAMP}"
 
-tar -tzf "$ARCHIVE" >/dev/null || exit 1
-mkdir "$STAGE" || exit 1
-tar -xzf "$ARCHIVE" -C "$STAGE" || exit 1
-test -f "$STAGE/ATVBrowser.frappliance/ATVBrowser" || exit 1
+tar -tzf "$ARCHIVE" >/dev/null
+mkdir "$STAGE"
+tar -xzf "$ARCHIVE" -C "$STAGE"
+test -x "$STAGE/ATVBrowser.frappliance/ATVBrowser"
 
 if [ -e "$DEST" ]; then
-  BACKUP="${DEST}.backup.$(date +%Y%m%d-%H%M%S)"
-  mv "$DEST" "$BACKUP" || exit 1
+  BACKUP="${DEST}.backup.${STAMP}"
+  mv "$DEST" "$BACKUP"
+  echo "Backup created at: $BACKUP"
 fi
 
-mv "$STAGE/ATVBrowser.frappliance" "$DEST" || exit 1
+mv "$STAGE/ATVBrowser.frappliance" "$DEST"
 rmdir "$STAGE"
 chown -R root:wheel "$DEST"
 sync
 reboot
 ```
 
-Keep the backup until the new build has been verified. The exact jailbreak and SSH setup depend on the device and firmware.
+`scp -O` and the SSH host-key option support older Apple TV software. Use the address shown by your own device; don't post it or your root password publicly.
 
-## Project layout
+If the new appliance does not start, replace `<BACKUP_PATH>` with the exact path printed above and run this in the Apple TV SSH session:
 
-- `App/Core/` — appliance registration and BackRow entry points.
-- `App/Screens/` — browser interface, remote navigation, keyboard, phone URL input, web view, and media handling.
-- `App/Resources/` — appliance metadata, localized display name, and menu artwork.
-- `Kit/Core/` — runtime bridge and logging.
-- `Kit/UI/` — BackRow host controller and screen stack.
+```sh
+DEST="/Applications/AppleTV.app/Appliances/ATVBrowser.frappliance"
+BACKUP="<BACKUP_PATH>"
+FAILED="${DEST}.failed.$(date +%Y%m%d-%H%M%S)"
 
-## Privacy and network behavior
+test -d "$BACKUP" || exit 1
+if [ -e "$DEST" ]; then mv "$DEST" "$FAILED"; fi
+mv "$BACKUP" "$DEST"
+chown -R root:wheel "$DEST"
+sync
+reboot
+```
 
-The phone-assisted URL input server listens on the Apple TV's local network at port `8765` and requires a short-lived pairing code displayed by the app. It is not intended to be exposed to the public internet. The project does not contain a fixed device address or credentials.
+</details>
 
-## Contributing and issue reports
+### Build from source
 
-Please include the Apple TV model, Apple TV Software version, steps to reproduce, and relevant sanitized logs. Remove IP addresses, pairing codes, usernames, and other private information from reports before posting.
+Builds target ARMv7 and the iPhoneOS 8.4 SDK. You need the matching legacy linker (`ld64-242`), `ldid`, and Xcode command-line tools. The Makefile expects the toolchain at `../toolchain` by default; set `TOOLCHAIN` if yours is elsewhere.
+
+```sh
+make clean
+make TOOLCHAIN="/path/to/atv-toolchain"
+```
+
+The resulting appliance is `build/ATVBrowser.frappliance`.
+
+## Privacy and local phone input
+
+Phone-assisted URL entry is served by the Apple TV on TCP port `8765`. It listens on the device's network interfaces and uses a six-digit pairing code generated for the current app session. The page and code are sent over plain HTTP, so use this only on a trusted local network. Do not expose or forward this port to the internet. Avoid posting the pairing code, device address, or raw diagnostic logs publicly.
+
+## Help improve it
+
+Testing on another Apple TV 3 and documenting the exact result is valuable. When opening an issue, include the device model, Apple TV software version, the steps you took, and what appeared on screen. For crashes or broken pages, attach relevant logs only after removing IP addresses, pairing codes, usernames, and other private details.
+
+Ideas for code and reproducible bug reports are welcome. Include the device and firmware you tested, and say plainly if hardware testing was not possible. A successful build does not guarantee that a feature works on every device.
 
 ## License
 
-See [LICENSE](LICENSE).
+ATVBrowser is released under the [MIT License](LICENSE).
