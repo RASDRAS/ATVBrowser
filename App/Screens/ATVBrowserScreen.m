@@ -21,6 +21,33 @@ static UIColor *ATVColor(CGFloat r, CGFloat g, CGFloat b) {
 static NSString *const ATVBrowserTabletUserAgent =
     @"Mozilla/5.0 (iPad; CPU OS 8_4 like Mac OS X) AppleWebKit/600.1.4 (KHTML, like Gecko) Version/8.0 Mobile/12H143 Safari/600.1.4";
 
+static NSString *ATVLanguageCode(void) {
+    NSString *code = [[NSUserDefaults standardUserDefaults] stringForKey:@"ATVBrowserLanguage"];
+    return [@[@"it", @"en", @"de", @"fr", @"es"] containsObject:code] ? code : @"it";
+}
+
+static NSString *ATVLocalized(NSString *key) {
+    Class browserClass = NSClassFromString(@"ATVBrowserScreen");
+    NSBundle *resourceBundle = browserClass ? [NSBundle bundleForClass:browserClass] : nil;
+    if (!resourceBundle) resourceBundle = [NSBundle mainBundle];
+    NSString *language = ATVLanguageCode();
+    NSString *resourceName = [NSString stringWithFormat:@"%@.lproj/Localizable.strings", language];
+    NSString *path = [resourceBundle.bundlePath stringByAppendingPathComponent:resourceName];
+    NSDictionary *strings = [NSDictionary dictionaryWithContentsOfFile:path];
+    id value = [strings objectForKey:key];
+
+    // Keep Italian as a dependable fallback if a selected language is
+    // missing a string or its resource file cannot be read.
+    if (![value isKindOfClass:[NSString class]]) {
+        NSString *fallbackPath = [resourceBundle.bundlePath stringByAppendingPathComponent:@"it.lproj/Localizable.strings"];
+        NSDictionary *fallbackStrings = [NSDictionary dictionaryWithContentsOfFile:fallbackPath];
+        value = [fallbackStrings objectForKey:key];
+    }
+    return [value isKindOfClass:[NSString class]] ? value : key;
+}
+
+#define ATVText(key) ATVLocalized(@key)
+
 static NSString *const ATVFetchCompatibilityScript =
     @"<script>(function(w){if(w.fetch||!w.Promise)return;function H(raw){this._h={};if(raw){var a=raw.split(/\\r?\\n/);for(var i=0;i<a.length;i++){var p=a[i].indexOf(':');if(p>0)this._h[a[i].slice(0,p).toLowerCase()]=a[i].slice(p+1).replace(/^\\s+|\\s+$/g,'');}}}H.prototype.get=function(k){return this._h[String(k).toLowerCase()]||null;};H.prototype.forEach=function(fn,ctx){for(var k in this._h)if(this._h.hasOwnProperty(k))fn.call(ctx,this._h[k],k,this);};function R(xhr,url){this.status=xhr.status===1223?204:xhr.status;this.statusText=xhr.statusText||'';this.url=url||'';this.ok=this.status>=200&&this.status<300;this.headers=new H(xhr.getAllResponseHeaders());this._text=xhr.responseText||'';}R.prototype.text=function(){return w.Promise.resolve(this._text);};R.prototype.json=function(){try{return w.Promise.resolve(JSON.parse(this._text));}catch(e){return w.Promise.reject(e);}};R.prototype.blob=function(){return w.Promise.resolve(new Blob([this._text]));};w.fetch=function(input,init){init=init||{};var url=typeof input==='string'?input:input.url;return new w.Promise(function(resolve,reject){var x=new XMLHttpRequest();x.open(init.method||'GET',url,true);var headers=init.headers||{};if(headers.forEach)headers.forEach(function(v,k){x.setRequestHeader(k,v);});else for(var k in headers)if(headers.hasOwnProperty(k))x.setRequestHeader(k,headers[k]);if(init.credentials==='include')x.withCredentials=true;x.onload=function(){resolve(new R(x,url));};x.onerror=function(){reject(new TypeError('Network request failed'));};x.ontimeout=function(){reject(new TypeError('Network request timed out'));};if(init.signal&&init.signal.aborted){reject(new Error('Aborted'));return;}x.send(init.body===undefined?null:init.body);});};})(window);</script>";
 
@@ -188,18 +215,28 @@ static NSString *const ATVFetchCompatibilityScript =
     NSString *firstLine = [[request componentsSeparatedByString:@"\r\n"] firstObject];
     NSArray *parts = [firstLine componentsSeparatedByString:@" "];
     if (parts.count < 2 || ![parts[0] isEqualToString:@"GET"]) {
-        [self sendResponse:@"<html><body>Richiesta non supportata.</body></html>" status:@"405 Method Not Allowed" toClient:client];
+        [self sendResponse:[NSString stringWithFormat:@"<html><body>%@</body></html>", ATVText("phone.unsupported")] status:@"405 Method Not Allowed" toClient:client];
         return;
     }
     NSString *target = parts[1];
     if ([target isEqualToString:@"/"]) {
-        NSString *page = @"<!doctype html><html lang='it'><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><title>ATV Browser</title><body style='font:18px -apple-system,Arial;max-width:620px;margin:12vh auto;padding:24px;background:#101b2a;color:#fff'><h2>Invia un indirizzo ad ATV Browser</h2><form id='f'><input id='c' inputmode='numeric' autocomplete='one-time-code' placeholder='Codice mostrato sulla TV' style='box-sizing:border-box;width:100%;font-size:20px;padding:14px;margin-bottom:12px'><input id='u' type='text' autocapitalize='off' placeholder='https://esempio.it' style='box-sizing:border-box;width:100%;font-size:20px;padding:14px'><button style='margin-top:16px;font-size:20px;padding:12px 24px'>Apri sulla TV</button></form><p id='s'></p><script>document.getElementById('f').onsubmit=function(e){e.preventDefault();var u=document.getElementById('u').value.trim(),c=document.getElementById('c').value.trim();if(!u||!c)return;document.getElementById('s').textContent='Invio in corso…';location.href='/open?token='+encodeURIComponent(c)+'&url='+encodeURIComponent(u);};</script></body></html>";
+        NSString *page = @"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><title>__APP_TITLE__</title><body style='font:18px -apple-system,Arial;max-width:620px;margin:12vh auto;padding:24px;background:#101b2a;color:#fff'><h2>__PHONE_TITLE__</h2><form id='f'><input id='c' inputmode='numeric' autocomplete='one-time-code' placeholder='__PHONE_CODE__' style='box-sizing:border-box;width:100%;font-size:20px;padding:14px;margin-bottom:12px'><input id='u' type='text' autocapitalize='off' placeholder='__PHONE_URL__' style='box-sizing:border-box;width:100%;font-size:20px;padding:14px'><button style='margin-top:16px;font-size:20px;padding:12px 24px'>__PHONE_SUBMIT__</button></form><p id='s'></p><script>document.getElementById('f').onsubmit=function(e){e.preventDefault();var u=document.getElementById('u').value.trim(),c=document.getElementById('c').value.trim();if(!u||!c)return;document.getElementById('s').textContent='__PHONE_SENDING__';location.href='/open?token='+encodeURIComponent(c)+'&url='+encodeURIComponent(u);};</script></body></html>";
+        NSDictionary *labels = @{
+            @"__APP_TITLE__": ATVText("app.title"),
+            @"__PHONE_TITLE__": ATVText("phone.title"),
+            @"__PHONE_CODE__": ATVText("phone.codePlaceholder"),
+            @"__PHONE_URL__": ATVText("phone.urlPlaceholder"),
+            @"__PHONE_SUBMIT__": ATVText("phone.submit"),
+            @"__PHONE_SENDING__": ATVText("phone.sending")
+        };
+        for (NSString *placeholder in labels)
+            page = [page stringByReplacingOccurrencesOfString:placeholder withString:[labels objectForKey:placeholder]];
         [self sendResponse:page status:@"200 OK" toClient:client];
         return;
     }
     NSRange queryStart = [target rangeOfString:@"?"];
     if (queryStart.location == NSNotFound || ![[target substringToIndex:queryStart.location] isEqualToString:@"/open"]) {
-        [self sendResponse:@"<html><body>Pagina non trovata.</body></html>" status:@"404 Not Found" toClient:client];
+        [self sendResponse:[NSString stringWithFormat:@"<html><body>%@</body></html>", ATVText("phone.notFound")] status:@"404 Not Found" toClient:client];
         return;
     }
     NSString *token = nil;
@@ -214,12 +251,13 @@ static NSString *const ATVFetchCompatibilityScript =
         else if ([key isEqualToString:@"url"]) url = value;
     }
     if (![token isEqualToString:_token] || !url.length || url.length > 2048) {
-        [self sendResponse:@"<html><body>Codice non valido o indirizzo mancante. Riapri la pagina mostrata sulla TV.</body></html>" status:@"403 Forbidden" toClient:client];
+        [self sendResponse:[NSString stringWithFormat:@"<html><body>%@</body></html>", ATVText("phone.invalid")] status:@"403 Forbidden" toClient:client];
         return;
     }
     void (^handler)(NSString *) = self.onURL;
     if (handler) dispatch_async(dispatch_get_main_queue(), ^{ handler(url); });
-    [self sendResponse:@"<!doctype html><html lang='it'><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><body style='font:20px -apple-system,Arial;margin:15vh auto;max-width:600px;text-align:center'>Indirizzo inviato. Controlla la Apple TV.</body></html>" status:@"200 OK" toClient:client];
+    NSString *sentPage = [NSString stringWithFormat:@"<!doctype html><html><meta name='viewport' content='width=device-width,initial-scale=1'><meta charset='utf-8'><body style='font:20px -apple-system,Arial;margin:15vh auto;max-width:600px;text-align:center'>%@</body></html>", ATVText("phone.sent")];
+    [self sendResponse:sentPage status:@"200 OK" toClient:client];
 }
 
 - (void)start {
@@ -283,7 +321,6 @@ static NSString *const ATVFetchCompatibilityScript =
     UIWebView *_webView;
     UIView *_cursorOverlay;
     UIView *_cursorView;
-    UILabel *_navigationModeLabel;
     CGPoint _cursorPosition;
     CADisplayLink *_cursorDisplayLink;
     CFTimeInterval _cursorMotionStartTime;
@@ -468,7 +505,6 @@ static NSString *const ATVFetchCompatibilityScript =
     _webView = nil;
     _cursorOverlay = nil;
     _cursorView = nil;
-    _navigationModeLabel = nil;
     _addressLabel = nil;
     _webInputLabel = nil;
 }
@@ -530,7 +566,7 @@ static NSString *const ATVFetchCompatibilityScript =
     CGFloat tabGap = 18.0;
     CGFloat tabsWidth = tabWidth * 4.0 + tabGap * 3.0;
     CGFloat tabX = (w - tabsWidth) / 2.0;
-    NSArray *tabTitles = @[@"abc", @"ABC", @"#+-", @"Recent"];
+    NSArray *tabTitles = @[@"abc", @"ABC", @"#+-", ATVText("keyboard.recent")];
     NSArray *tabActions = @[@"tab:lower", @"tab:upper", @"tab:symbol", @"tab:recent"];
     for (NSInteger i = 0; i < (NSInteger)tabTitles.count; i++) {
         CGFloat tabsY = webMode ? 48.0 : 128.0;
@@ -561,7 +597,7 @@ static NSString *const ATVFetchCompatibilityScript =
         NSArray *items = _history.count > 8 ? [_history subarrayWithRange:NSMakeRange(0, 8)] : _history;
         if (items.count == 0) {
             UILabel *empty = [[UILabel alloc] initWithFrame:CGRectMake(230, 330, w-460, 80)];
-            empty.text = @"Nessun elemento recente";
+            empty.text = ATVText("keyboard.emptyRecent");
             empty.font = [UIFont systemFontOfSize:30.0];
             empty.textColor = ATVColor(170, 184, 197);
             empty.textAlignment = NSTextAlignmentCenter;
@@ -634,7 +670,7 @@ static NSString *const ATVFetchCompatibilityScript =
 
     if (_keyboardPage != 3) {
         CGFloat bottomY = 894.0;
-        NSArray *bottomTitles = @[@"SPACE", @"⌫", @"CLEAR", @"INVIO"];
+        NSArray *bottomTitles = @[ATVText("keyboard.space"), @"⌫", ATVText("keyboard.clear"), ATVText("keyboard.enter")];
         NSArray *bottomActions = @[@"space", @"backspace", @"clear", @"enter"];
         NSArray *bottomWidths = @[@390.0, @220.0, @280.0, @280.0];
         CGFloat bottomGap = 22.0;
@@ -681,28 +717,41 @@ static NSString *const ATVFetchCompatibilityScript =
     CGFloat right = w - 145.0;
 
     if (_mode == 0) {
-        [self label:@"ATV Browser" frame:CGRectMake(left, 105, 900, 90) size:68 color:ATVColor(245, 249, 253)];
-        [self label:@"Il web, sul grande schermo." frame:CGRectMake(left+3, 195, 900, 48) size:29 color:ATVColor(157, 177, 197)];
+        [self label:ATVText("app.title") frame:CGRectMake(left, 105, 900, 90) size:68 color:ATVColor(245, 249, 253)];
+        [self label:ATVText("home.tagline") frame:CGRectMake(left+3, 195, 900, 48) size:29 color:ATVColor(157, 177, 197)];
 
-        UIButton *address = [self button:_address.length > 8 ? _address : @"⌕    Cerca sul Web o inserisci un indirizzo" frame:CGRectMake(left, 305, right-left, 105) tag:1];
+        UIButton *address = [self button:_address.length > 8 ? _address : ATVText("home.searchPrompt") frame:CGRectMake(left, 305, right-left, 105) tag:1];
         address.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
         address.contentEdgeInsets = UIEdgeInsetsMake(0, 38, 0, 25);
         address.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:31] ?: [UIFont boldSystemFontOfSize:31];
 
-        [self label:@"ACCESSO RAPIDO" frame:CGRectMake(left+2, 470, 600, 42) size:20 color:ATVColor(116, 145, 171)];
-        CGFloat gap = 28;
-        CGFloat cardW = (right-left-gap*2)/3.0;
-        CGFloat cardY = 535;
-        [self button:@"★\nPreferiti" frame:CGRectMake(left, cardY, cardW, 190) tag:2];
-        [self button:@"◷\nCronologia" frame:CGRectMake(left+cardW+gap, cardY, cardW, 190) tag:3];
-        [self button:@"＋\nAggiungi preferito" frame:CGRectMake(left+(cardW+gap)*2, cardY, cardW, 190) tag:4];
-        [self label:@"Usa il telecomando per spostarti. Premi SELECT per scegliere, MENU per tornare indietro."
-              frame:CGRectMake(left, h-105, right-left, 42) size:20 color:ATVColor(125, 145, 165)];
-        NSString *phoneLine = [NSString stringWithFormat:@"Da iPhone: %@   Codice: %@   (stessa rete Wi-Fi)",
-                               _phoneInputServer.displayAddress ?: @"IP non disponibile", _phoneInputServer.pairingCode ?: @"------"];
-        [self label:phoneLine frame:CGRectMake(left, h-170, right-left, 42) size:20 color:ATVColor(173, 198, 219)];
+        [self label:ATVText("home.quickAccess") frame:CGRectMake(left+2, 455, 600, 42) size:20 color:ATVColor(116, 145, 171)];
+        CGFloat gap = 22;
+        CGFloat cardW = (right-left-gap*3)/4.0;
+        CGFloat cardY = 510;
+        CGFloat cardH = 155;
+        [self button:[NSString stringWithFormat:@"★\n%@", ATVText("home.favorites")] frame:CGRectMake(left, cardY, cardW, cardH) tag:2];
+        [self button:[NSString stringWithFormat:@"◷\n%@", ATVText("home.history")] frame:CGRectMake(left+cardW+gap, cardY, cardW, cardH) tag:3];
+        [self button:[NSString stringWithFormat:@"＋\n%@", ATVText("home.addFavorite")] frame:CGRectMake(left+(cardW+gap)*2, cardY, cardW, cardH) tag:4];
+        [self button:[NSString stringWithFormat:@"⚙\n%@", ATVText("settings.title")] frame:CGRectMake(left+(cardW+gap)*3, cardY, cardW, cardH) tag:5];
+
+        UIView *phoneCard = [[UIView alloc] initWithFrame:CGRectMake(left, 700, right-left, 205)];
+        phoneCard.backgroundColor = ATVColor(18, 38, 57);
+        phoneCard.layer.cornerRadius = 13.0;
+        phoneCard.layer.borderWidth = 2.0;
+        phoneCard.layer.borderColor = ATVColor(45, 170, 235).CGColor;
+        [_contentView addSubview:phoneCard];
+        [self label:ATVText("home.phoneTitle") frame:CGRectMake(left+25, 713, right-left-50, 36) size:24 color:ATVColor(90, 202, 255)];
+        NSString *phoneAddress = _phoneInputServer.displayAddress ?: ATVText("home.ipUnavailable");
+        [self label:ATVText("home.phoneInstruction") frame:CGRectMake(left+25, 750, right-left-50, 32) size:20 color:ATVColor(173, 198, 219)];
+        UILabel *phoneURL = [self label:phoneAddress frame:CGRectMake(left+25, 783, right-left-50, 42) size:28 color:ATVColor(245, 249, 253)];
+        phoneURL.adjustsFontSizeToFitWidth = YES;
+        phoneURL.minimumScaleFactor = 0.65;
+        [self label:[NSString stringWithFormat:ATVText("home.phoneCode"), _phoneInputServer.pairingCode ?: @"------"]
+              frame:CGRectMake(left+25, 831, right-left-50, 42) size:25 color:ATVColor(245, 249, 253)];
+        [self label:ATVText("home.remoteHint") frame:CGRectMake(left, h-95, right-left, 42) size:19 color:ATVColor(125, 145, 165)];
     } else if (_mode == 1) {
-        [self label:@"Inserisci un indirizzo" frame:CGRectMake(left, 42, 1200, 72) size:52 color:ATVColor(245,249,253)];
+        [self label:ATVText("keyboard.title") frame:CGRectMake(left, 42, 1200, 72) size:52 color:ATVColor(245,249,253)];
         _addressLabel = [self label:_address frame:CGRectMake(180, 210, w-360, 70) size:30 color:ATVColor(226,239,250)];
         _addressLabel.backgroundColor = ATVColor(27,42,61);
         _addressLabel.layer.cornerRadius = 10;
@@ -711,9 +760,9 @@ static NSString *const ATVFetchCompatibilityScript =
         _addressLabel.frame = CGRectInset(_addressLabel.frame, -5, 0);
         [self buildKeyboardInView:_contentView webMode:NO];
     } else if (_mode == 2) {
-        [self label:@"ATV Browser" frame:CGRectMake(70, 24, 400, 55) size:34 color:ATVColor(245,249,253)];
-        [self button:@"⌂ Home" frame:CGRectMake(w-250, 18, 180, 62) tag:10];
-        [self button:@"← Indietro" frame:CGRectMake(w-460, 18, 190, 62) tag:11];
+        [self label:ATVText("app.title") frame:CGRectMake(70, 24, 400, 55) size:34 color:ATVColor(245,249,253)];
+        [self button:ATVText("web.home") frame:CGRectMake(w-250, 18, 180, 62) tag:10];
+        [self button:ATVText("web.back") frame:CGRectMake(w-460, 18, 190, 62) tag:11];
         [self label:_address frame:CGRectMake(70, 88, w-140, 42) size:20 color:ATVColor(160,184,205)];
         _loadingBar = [[UIProgressView alloc] initWithProgressViewStyle:UIProgressViewStyleDefault];
         _loadingBar.frame = CGRectMake(70, 132, w-140, 5);
@@ -755,15 +804,6 @@ static NSString *const ATVFetchCompatibilityScript =
         cursorDot.layer.cornerRadius = 5.0;
         [_cursorView addSubview:cursorDot];
 
-        _navigationModeLabel = [[UILabel alloc] initWithFrame:CGRectMake(24, 18, 620, 44)];
-        _navigationModeLabel.backgroundColor = [UIColor colorWithWhite:0.05 alpha:0.78];
-        _navigationModeLabel.textColor = [UIColor whiteColor];
-        _navigationModeLabel.font = [UIFont systemFontOfSize:19.0];
-        _navigationModeLabel.textAlignment = NSTextAlignmentCenter;
-        _navigationModeLabel.layer.cornerRadius = 8.0;
-        _navigationModeLabel.clipsToBounds = YES;
-        [_cursorOverlay addSubview:_navigationModeLabel];
-
         _scrollMode = NO;
         _cursorPosition = CGPointMake(CGRectGetMidX(_cursorOverlay.bounds),
                                       CGRectGetMidY(_cursorOverlay.bounds));
@@ -785,15 +825,15 @@ static NSString *const ATVFetchCompatibilityScript =
     } else if (_mode == 6) {
         _contentView.backgroundColor = [UIColor blackColor];
         _nativePlayer = _nativeMediaURL ? [AVPlayer playerWithURL:_nativeMediaURL] : nil;
-        [self label:@"Player video nativo" frame:CGRectMake(70, 24, 800, 55) size:34 color:ATVColor(245,249,253)];
-        [self button:@"⌂ Home" frame:CGRectMake(w-250, 18, 180, 62) tag:10];
-        _nativePlayerStatusLabel = [self label:@"Caricamento video…" frame:CGRectMake(140, h-150, w-280, 50) size:25 color:ATVColor(230,238,245)];
+        [self label:ATVText("player.title") frame:CGRectMake(70, 24, 800, 55) size:34 color:ATVColor(245,249,253)];
+        [self button:ATVText("web.home") frame:CGRectMake(w-250, 18, 180, 62) tag:10];
+        _nativePlayerStatusLabel = [self label:ATVText("player.loading") frame:CGRectMake(140, h-150, w-280, 50) size:25 color:ATVColor(230,238,245)];
         _nativePlayerStatusLabel.textAlignment = NSTextAlignmentCenter;
         _nativePlayerLayer = [AVPlayerLayer playerLayerWithPlayer:_nativePlayer];
         _nativePlayerLayer.frame = CGRectMake(0, 0, w, h);
         _nativePlayerLayer.videoGravity = AVLayerVideoGravityResizeAspect;
         [_contentView.layer insertSublayer:_nativePlayerLayer atIndex:0];
-        [self label:@"SELECT o Play/Pausa: riproduci o metti in pausa     Sinistra/Destra: indietro/avanti di 10 s     MENU: Home"
+        [self label:ATVText("player.controls")
               frame:CGRectMake(140, h-82, w-280, 38) size:18 color:ATVColor(180,195,207)];
         _nativePlayerStatusTimer = [NSTimer scheduledTimerWithTimeInterval:1.0
                                                                       target:self
@@ -802,12 +842,12 @@ static NSString *const ATVFetchCompatibilityScript =
                                                                      repeats:YES];
         [self updateNativePlayerStatus:nil];
         [_nativePlayer play];
-    } else {
-        NSString *heading = _mode == 3 ? @"Preferiti" : @"Cronologia";
+    } else if (_mode == 3 || _mode == 4) {
+        NSString *heading = _mode == 3 ? ATVText("home.favorites") : ATVText("home.history");
         [self label:heading frame:CGRectMake(left, 105, 900, 80) size:60 color:ATVColor(245,249,253)];
         NSArray *items = _mode == 3 ? _favorites : _history;
         if (items.count == 0) {
-            [self label:_mode == 3 ? @"Non hai ancora salvato preferiti." : @"La cronologia è ancora vuota."
+            [self label:_mode == 3 ? ATVText("list.emptyFavorites") : ATVText("list.emptyHistory")
                   frame:CGRectMake(left, 260, right-left, 60) size:30 color:ATVColor(164,184,202)];
         } else {
             NSInteger start = _mode == 4 ? MIN(_historyPageOffset, MAX(0, (NSInteger)items.count-1)) : 0;
@@ -820,12 +860,31 @@ static NSString *const ATVFetchCompatibilityScript =
             }
         }
         if (_mode == 4 && _history.count > 6) {
-            UIButton *previous = [self button:@"← Precedenti" frame:CGRectMake(left, 820, 300, 70) tag:20];
+            UIButton *previous = [self button:ATVText("list.previous") frame:CGRectMake(left, 820, 300, 70) tag:20];
             previous.enabled = _historyPageOffset > 0;
-            UIButton *next = [self button:@"Successivi →" frame:CGRectMake(left+330, 820, 300, 70) tag:21];
+            UIButton *next = [self button:ATVText("list.next") frame:CGRectMake(left+330, 820, 300, 70) tag:21];
             next.enabled = _historyPageOffset+6 < (NSInteger)_history.count;
         }
-        [self button:@"← Torna alla Home" frame:CGRectMake(left, h-145, 330, 82) tag:10];
+        [self button:ATVText("list.backHome") frame:CGRectMake(left, h-145, 330, 82) tag:10];
+    } else if (_mode == 7) {
+        [self label:ATVText("settings.title") frame:CGRectMake(left, 100, 1000, 84) size:60 color:ATVColor(245,249,253)];
+        [self label:ATVText("settings.description") frame:CGRectMake(left, 190, right-left, 48) size:25 color:ATVColor(173,198,219)];
+        NSString *languageName = ATVLocalized([@"language." stringByAppendingString:ATVLanguageCode()]);
+        UIButton *language = [self button:[NSString stringWithFormat:@"%@\n%@", ATVText("settings.language"), languageName]
+                                    frame:CGRectMake(left, 285, right-left, 150) tag:700];
+        language.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:30] ?: [UIFont boldSystemFontOfSize:30];
+        [self button:ATVText("list.backHome") frame:CGRectMake(left, h-145, 360, 82) tag:10];
+    } else if (_mode == 8) {
+        [self label:ATVText("language.title") frame:CGRectMake(left, 70, 1100, 84) size:58 color:ATVColor(245,249,253)];
+        NSArray *codes = @[@"it", @"en", @"de", @"fr", @"es"];
+        for (NSInteger i = 0; i < (NSInteger)codes.count; i++) {
+            NSString *code = [codes objectAtIndex:i];
+            NSString *name = ATVLocalized([@"language." stringByAppendingString:code]);
+            if ([code isEqualToString:ATVLanguageCode()]) name = [NSString stringWithFormat:@"✓  %@", name];
+            UIButton *option = [self button:name frame:CGRectMake(left, 170+i*115, right-left, 86) tag:800+i];
+            option.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:30] ?: [UIFont boldSystemFontOfSize:30];
+        }
+        [self button:ATVText("settings.back") frame:CGRectMake(left, h-100, 360, 70) tag:10];
     }
     [self updateFocus];
 }
@@ -885,12 +944,12 @@ static NSString *const ATVFetchCompatibilityScript =
     AVPlayerItem *item = _nativePlayer.currentItem;
     if (item.status == AVPlayerItemStatusFailed) {
         ATVLog(@"Native player failed: %@", item.error);
-        _nativePlayerStatusLabel.text = [NSString stringWithFormat:@"Impossibile riprodurre il video: %@", item.error.localizedDescription ?: @"formato o sorgente non supportati"];
+        _nativePlayerStatusLabel.text = [NSString stringWithFormat:ATVText("player.failed"), item.error.localizedDescription ?: ATVText("player.unsupported")];
         return;
     }
     Float64 current = CMTimeGetSeconds(_nativePlayer.currentTime);
     Float64 duration = CMTimeGetSeconds(item.duration);
-    NSString *state = _nativePlayer.rate > 0.0 ? @"In riproduzione" : @"In pausa";
+    NSString *state = _nativePlayer.rate > 0.0 ? ATVText("player.playing") : ATVText("player.paused");
     if (isfinite(duration) && duration > 0.0 && isfinite(current)) {
         NSInteger now = (NSInteger)current;
         NSInteger total = (NSInteger)duration;
@@ -899,7 +958,7 @@ static NSString *const ATVFetchCompatibilityScript =
     } else if (item.status == AVPlayerItemStatusReadyToPlay) {
         _nativePlayerStatusLabel.text = state;
     } else {
-        _nativePlayerStatusLabel.text = @"Caricamento video…";
+        _nativePlayerStatusLabel.text = ATVText("player.loading");
     }
 }
 
@@ -1065,6 +1124,25 @@ static NSString *const ATVFetchCompatibilityScript =
         return;
     }
 
+    if (_mode == 7) {
+        if (tag == 10) _mode = 0;
+        else if (tag == 700) _mode = 8;
+        [self renderCurrentScreen];
+        return;
+    }
+
+    if (_mode == 8) {
+        if (tag == 10) {
+            _mode = 7;
+        } else if (tag >= 800 && tag <= 804) {
+            NSArray *codes = @[@"it", @"en", @"de", @"fr", @"es"];
+            [[NSUserDefaults standardUserDefaults] setObject:[codes objectAtIndex:tag-800] forKey:@"ATVBrowserLanguage"];
+            _mode = 7;
+        }
+        [self renderCurrentScreen];
+        return;
+    }
+
     if (_mode == 0) {
         if (tag == 1) {
             _keyboardPage = 0;
@@ -1077,7 +1155,7 @@ static NSString *const ATVFetchCompatibilityScript =
                 [[NSUserDefaults standardUserDefaults] setObject:_favorites forKey:@"ATVBrowserFavorites"];
             }
             ATVLog(@"Bookmark added: %@", _address);
-        }
+        } else if (tag == 5) _mode = 7;
     } else if (_mode == 2) {
         if (tag == 10) {
             [self stopKeyRepeat];
@@ -1111,9 +1189,6 @@ static NSString *const ATVFetchCompatibilityScript =
     if (!_cursorOverlay || !_cursorView) return;
     _cursorView.hidden = _scrollMode;
     _cursorView.center = _cursorPosition;
-    _navigationModeLabel.text = _scrollMode
-        ? @"SCORRIMENTO  •  FRECCE: scorri  •  SELECT: puntatore  •  MENU: Home"
-        : @"PUNTATORE  •  FRECCE: muovi  •  SELECT: clic  •  PLAY/PAUSE: scorri";
 }
 
 - (void)moveCursorByX:(CGFloat)dx y:(CGFloat)dy {
@@ -1128,6 +1203,14 @@ static NSString *const ATVFetchCompatibilityScript =
 
 - (void)scrollWebPageByX:(CGFloat)dx y:(CGFloat)dy {
     if (!_webView) return;
+    CGFloat viewportWidth = MAX(1.0, _webView.bounds.size.width);
+    CGFloat viewportHeight = MAX(1.0, _webView.bounds.size.height);
+    NSString *innerScrollScript = [NSString stringWithFormat:
+        @"(function(){var e=document.elementFromPoint(window.innerWidth*%.6f,window.innerHeight*%.6f);while(e&&e!==document.body){var s=window.getComputedStyle(e);if((s.overflowY==='auto'||s.overflowY==='scroll')&&e.scrollHeight>e.clientHeight+2){e.scrollLeft+=window.innerWidth*%.6f;e.scrollTop+=window.innerHeight*%.6f;return 'inner';}e=e.parentElement;}return 'page';})()",
+        _cursorPosition.x/viewportWidth, _cursorPosition.y/viewportHeight,
+        dx/viewportWidth, dy/viewportHeight];
+    NSString *scrollTarget = [_webView stringByEvaluatingJavaScriptFromString:innerScrollScript];
+    if ([scrollTarget isEqualToString:@"inner"]) return;
     UIScrollView *scrollView = _webView.scrollView;
     CGPoint offset = scrollView.contentOffset;
     CGFloat maxX = MAX(0.0, scrollView.contentSize.width - scrollView.bounds.size.width);
@@ -1403,6 +1486,7 @@ static NSString *const ATVFetchCompatibilityScript =
 
     if (key == ATVKeyMenu) {
         if (_mode == 1) _mode = 0;
+        else if (_mode == 8) _mode = 7;
         else if (_mode != 0) _mode = 0;
         else return NO;
         [self renderCurrentScreen];
@@ -1416,7 +1500,7 @@ static NSString *const ATVFetchCompatibilityScript =
         return YES;
     }
 
-    NSInteger columns = ((_mode == 3 || _mode == 4) ? 1 : 3);
+    NSInteger columns = ((_mode == 3 || _mode == 4 || _mode == 7 || _mode == 8) ? 1 : (_mode == 0 ? 4 : 3));
     if (key == ATVKeyLeft) {
         _focusIndex = MAX(0, _focusIndex-1);
     } else if (key == ATVKeyRight) {
@@ -1495,9 +1579,9 @@ static NSString *const ATVFetchCompatibilityScript =
 }
 
 - (void)webViewDidFinishLoad:(UIWebView *)webView {
-    // Keep a tablet viewport, expose native controls for plain HTML5 video,
-    // and log enough media capability data to distinguish MSE/iframe players.
-    NSString *script = @"(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');(document.head||document.documentElement).appendChild(m);}m.setAttribute('content','width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes');var vs=document.getElementsByTagName('video'),fs=document.getElementsByTagName('iframe'),v=vs.length?vs[0]:null,st=document.createElement('div').style;window.onerror=function(msg,src,line,col){window.location.href='atvbrowser-log://js?line='+line+'&col='+col+'&msg='+encodeURIComponent(msg)+'&src='+encodeURIComponent(src||'');return false;};for(var i=0;i<vs.length;i++){vs[i].controls=true;vs[i].playsInline=false;vs[i].setAttribute('controls','controls');if(!vs[i].__atvMediaHooks){vs[i].__atvMediaHooks=true;['error','stalled','waiting','playing'].forEach(function(ev){vs[i].addEventListener(ev,function(){var e=vs[i].error;window.location.href='atvbrowser-log://media?event='+ev+'&code='+(e?e.code:0)+'&src='+encodeURIComponent(vs[i].currentSrc||vs[i].src||'');});});}}var mp4=v?v.canPlayType('video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"'):'none';var hls=v?v.canPlayType('application/vnd.apple.mpegurl'):'none';return String(document.documentElement?document.documentElement.clientWidth:0)+'|'+encodeURIComponent(String(window.location.href||''))+'|media videos='+vs.length+' iframes='+fs.length+' MSE='+typeof window.MediaSource+' mp4='+mp4+' hls='+hls+' src='+encodeURIComponent(v?(v.currentSrc||v.src||''):'')+' frame='+encodeURIComponent(fs.length?(fs[0].src||''):'')+'|compat fetch='+typeof window.fetch+' Promise='+typeof window.Promise+' URL='+typeof window.URL+' MutationObserver='+typeof window.MutationObserver+' flex='+(('flex' in st)||('-webkit-flex' in st))+' grid='+('grid' in st)+' charset='+(document.characterSet||document.charset||'?')+' scripts='+document.scripts.length+' text='+((document.body&&document.body.innerText)||'').length;})()";
+    // Keep each site's own viewport. Only supply a fallback when a page omits it.
+    // Also route new-window links into this single WebView, which has no native popup host.
+    NSString *script = @"(function(){var m=document.querySelector('meta[name=viewport]');if(!m){m=document.createElement('meta');m.setAttribute('name','viewport');m.setAttribute('content','width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes');(document.head||document.documentElement).appendChild(m);}if(!window.__atvPopupBridge){window.__atvPopupBridge=true;var oldOpen=window.open;window.open=function(url){if(url&&url!=='about:blank'){window.location.href=url;}return window;};document.addEventListener('click',function(e){var a=e.target;while(a&&a!==document&&String(a.tagName).toUpperCase()!=='A')a=a.parentNode;if(a&&a!==document&&a.target&&a.target.toLowerCase()==='_blank'){e.preventDefault();window.location.href=a.href;}},true);}var vs=document.getElementsByTagName('video'),fs=document.getElementsByTagName('iframe'),v=vs.length?vs[0]:null,st=document.createElement('div').style;window.onerror=function(msg,src,line,col){window.location.href='atvbrowser-log://js?line='+line+'&col='+col+'&msg='+encodeURIComponent(msg)+'&src='+encodeURIComponent(src||'');return false;};for(var i=0;i<vs.length;i++){vs[i].controls=true;vs[i].playsInline=false;vs[i].setAttribute('controls','controls');if(!vs[i].__atvMediaHooks){vs[i].__atvMediaHooks=true;['error','stalled','waiting','playing'].forEach(function(ev){vs[i].addEventListener(ev,function(){var e=vs[i].error;window.location.href='atvbrowser-log://media?event='+ev+'&code='+(e?e.code:0)+'&src='+encodeURIComponent(vs[i].currentSrc||vs[i].src||'');});});}}var mp4=v?v.canPlayType('video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"'):'none';var hls=v?v.canPlayType('application/vnd.apple.mpegurl'):'none';return String(document.documentElement?document.documentElement.clientWidth:0)+'|'+encodeURIComponent(String(window.location.href||''))+'|media videos='+vs.length+' iframes='+fs.length+' MSE='+typeof window.MediaSource+' mp4='+mp4+' hls='+hls+' src='+encodeURIComponent(v?(v.currentSrc||v.src||''):'')+' frame='+encodeURIComponent(fs.length?(fs[0].src||''):'')+'|viewport-meta='+encodeURIComponent(m?m.getAttribute('content'):'missing')+'|compat fetch='+typeof window.fetch+' Promise='+typeof window.Promise+' URL='+typeof window.URL+' MutationObserver='+typeof window.MutationObserver+' flex='+(('flex' in st)||('-webkit-flex' in st))+' grid='+('grid' in st)+' charset='+(document.characterSet||document.charset||'?')+' scripts='+document.scripts.length+' text='+((document.body&&document.body.innerText)||'').length;})()";
     NSString *result = [webView stringByEvaluatingJavaScriptFromString:script] ?: @"";
     NSArray *parts = [result componentsSeparatedByString:@"|"];
     ATVLog(@"UIWebView viewport=%@", parts.count ? parts[0] : @"?");
