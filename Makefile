@@ -9,6 +9,7 @@ BUNDLE    := build/$(NAME).frappliance
 
 SRCS      := $(wildcard Kit/*/*.m App/*/*.m)
 HDRS      := $(wildcard Kit/*/*.h App/*/*.h)
+RESOURCES := $(wildcard App/Resources/*.lproj/*)
 OBJS      := $(patsubst %.m,build/obj/%.o,$(SRCS))
 INCLUDES  := $(addprefix -I,$(sort $(dir $(HDRS))))
 
@@ -28,12 +29,12 @@ build/obj/%.o: %.m $(HDRS)
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BUNDLE)/$(NAME): $(OBJS) App/Resources/Info.plist
+$(BUNDLE)/$(NAME): $(OBJS) App/Resources/Info.plist $(RESOURCES)
 	@mkdir -p $(BUNDLE)
 	$(CC) $(LDFLAGS) $(OBJS) -o $@
 	ldid -S $@
 	cp App/Resources/Info.plist $(BUNDLE)/Info.plist
-	cp -R App/Resources/English.lproj $(BUNDLE)/English.lproj
+	cp -R App/Resources/*.lproj $(BUNDLE)/
 	cp App/Resources/Browser.png $(BUNDLE)/TopRowIcon.png
 	cp App/Resources/Browser.png $(BUNDLE)/AppIcon.png
 	cp App/Resources/Browser.png $(BUNDLE)/Preview.png

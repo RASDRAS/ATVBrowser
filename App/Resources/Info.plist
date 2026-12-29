@@ -8,6 +8,16 @@
 	<string>com.atvbrowser.appliance</string>
 	<key>CFBundleName</key>
 	<string>Browser</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>it</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>it</string>
+		<string>en</string>
+		<string>de</string>
+		<string>fr</string>
+		<string>es</string>
+	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Browser</string>
 	<key>CFBundlePackageType</key>
@@ -15,9 +25,9 @@
 	<key>CFBundleSignature</key>
 	<string>fnrw</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.4</string>
+	<string>0.3.5</string>
 	<key>CFBundleVersion</key>
-	<string>0.3.4</string>
+	<string>0.3.5</string>
 	<key>CFBundleSupportedPlatforms</key>
 	<array>
 		<string>iPhoneOS</string>

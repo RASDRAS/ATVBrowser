@@ -10,15 +10,16 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1"><img alt="Experimental release v0.3.4-rc.1" src="https://img.shields.io/badge/release-v0.3.4--rc.1-orange?style=flat-square"></a>
+  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.5"><img alt="Release v0.3.5" src="https://img.shields.io/badge/release-v0.3.5-orange?style=flat-square"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square"></a>
   <img alt="Apple TV 3, ARMv7" src="https://img.shields.io/badge/device-Apple%20TV%203%20%7C%20ARMv7-555?style=flat-square">
 </p>
 
 <p align="center">
-  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1">Download the experimental build</a>
+  <a href="https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.5">Download ATVBrowser 0.3.5</a>
   · <a href="#compatibility-and-limitations">Compatibility</a>
   · <a href="#install-or-build">Install or build</a>
+  · <a href="CHANGELOG.md">What's new</a>
 </p>
 
 > [!WARNING]
@@ -34,6 +35,7 @@ ATVBrowser explores whether the Apple TV 3 can still be useful for simple web br
 - Back, forward, reload, and a page-loading indicator.
 - Experimental playback for some direct media URLs through the system media framework.
 - A small compatibility adapter for `fetch` on some pages.
+- Interface text in Italian, English, German, French, and Spanish.
 
 The aim is to make the old device as usable as its system software allows, and to document what works so other people can test and improve it. This project does not include a newer WebKit, video drivers, a Brave-style ad blocker, or guarantees for current streaming sites.
 
@@ -52,9 +54,21 @@ Changing the User-Agent can affect which page a site serves, but it does not upg
 
 ## Install or build
 
+## Use the Apple TV remote
+
+| Button | Home and settings | Browser | Native video player |
+| --- | --- | --- | --- |
+| Up / Down / Left / Right | Move focus through the menu | Move the pointer; in scroll mode, scroll the page | — |
+| Select | Open the focused item | Click at the pointer; in scroll mode, return to pointer mode | Play or pause |
+| Play / Pause | — | Toggle pointer and scroll modes | Play or pause |
+| Rewind / Fast Forward | — | Go back / forward in page history | Seek backward / forward by 10 seconds |
+| Menu | Return to the previous app screen | Return to the app home screen | Return to the app home screen |
+
+When a web page opens its on-screen keyboard, use the arrows and Select to enter text. Menu closes that keyboard.
+
 ### Install the prebuilt package
 
-Download the `.tar.gz` archive and its `.sha256` file from the [v0.3.4-rc.1 release](https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.4-rc.1). The archive contains the `.frappliance` bundle; the checksum lets you verify the download.
+Download `ATVBrowser-0.3.5.tar.gz` and its checksum file from the [v0.3.5 release](https://github.com/RASDRAS/ATVBrowser/releases/tag/v0.3.5). The archive contains the `.frappliance` bundle; the checksum lets you verify the download.
 
 You need a jailbroken Apple TV 3, SSH access, and a compatible loader. The commands below download and verify the archive, transfer it to the Apple TV, preserve the current appliance, then install the new one. Keep the backup until you have checked the new build on the device.
 
@@ -64,20 +78,20 @@ You need a jailbroken Apple TV 3, SSH access, and a compatible loader. The comma
 On the Mac, download the release archive and check that its SHA-256 matches the published value:
 
 ```sh
-curl -fL "https://github.com/RASDRAS/ATVBrowser/releases/download/v0.3.4-rc.1/ATVBrowser-0.3.4-rc.1.tar.gz" -o /tmp/ATVBrowser-0.3.4-rc.1.tar.gz
-shasum -a 256 /tmp/ATVBrowser-0.3.4-rc.1.tar.gz
+curl -fL "https://github.com/RASDRAS/ATVBrowser/releases/download/v0.3.5/ATVBrowser-0.3.5.tar.gz" -o /tmp/ATVBrowser-0.3.5.tar.gz
+shasum -a 256 /tmp/ATVBrowser-0.3.5.tar.gz
 ```
 
 Expected SHA-256:
 
 ```text
-8c306e34e06bcdbe5e7ad779e54244d4fd38def5e9aad2533e781acc6ae4ef6c
+b2a45ad0e6803513990017dec3318cceba040971b66f32b34116766350717734
 ```
 
 Transfer the archive and connect to the Apple TV, replacing `<APPLE_TV_IP>` with its address:
 
 ```sh
-scp -O -o HostKeyAlgorithms=+ssh-rsa /tmp/ATVBrowser-0.3.4-rc.1.tar.gz root@<APPLE_TV_IP>:/tmp/ATVBrowser-0.3.4-rc.1.tar.gz
+scp -O -o HostKeyAlgorithms=+ssh-rsa /tmp/ATVBrowser-0.3.5.tar.gz root@<APPLE_TV_IP>:/tmp/ATVBrowser-0.3.5.tar.gz
 ssh -o HostKeyAlgorithms=+ssh-rsa root@<APPLE_TV_IP>
 ```
 
@@ -85,7 +99,7 @@ On the Apple TV SSH session, run:
 
 ```sh
 set -e
-ARCHIVE="/tmp/ATVBrowser-0.3.4-rc.1.tar.gz"
+ARCHIVE="/tmp/ATVBrowser-0.3.5.tar.gz"
 DEST="/Applications/AppleTV.app/Appliances/ATVBrowser.frappliance"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 STAGE="${DEST}.staging.${STAMP}"
