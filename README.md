@@ -26,6 +26,8 @@
 
 ## What it does
 
+<img width="1671" height="941" alt="Infografica comandi del telecomando Apple (1)" src="https://github.com/user-attachments/assets/e86a9b54-622a-417e-89a4-d9e5e0863b87" />
+
 ATVBrowser explores whether the Apple TV 3 can still be useful for simple web browsing from the couch. It is a native BackRow appliance, not a modern browser engine or a web page running on another computer.
 
 - Remote-controlled home screen with URL entry, favorites, and history.
