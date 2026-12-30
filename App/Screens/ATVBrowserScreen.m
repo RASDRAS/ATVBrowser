@@ -13,13 +13,11 @@
 
 #import "ATVScreen.h"
 #import "ATVLog.h"
+#import "ATVCompat.h"
 
 static UIColor *ATVColor(CGFloat r, CGFloat g, CGFloat b) {
     return [UIColor colorWithRed:r/255.0 green:g/255.0 blue:b/255.0 alpha:1.0];
 }
-
-static NSString *const ATVBrowserTabletUserAgent =
-    @"Mozilla/5.0 (iPad; CPU OS 8_4 like Mac OS X) AppleWebKit/600.1.4 (KHTML, like Gecko) Version/8.0 Mobile/12H143 Safari/600.1.4";
 
 static NSString *ATVLanguageCode(void) {
     NSString *code = [[NSUserDefaults standardUserDefaults] stringForKey:@"ATVBrowserLanguage"];
@@ -47,103 +45,6 @@ static NSString *ATVLocalized(NSString *key) {
 }
 
 #define ATVText(key) ATVLocalized(@key)
-
-static NSString *const ATVFetchCompatibilityScript =
-    @"<script>(function(w){if(w.fetch||!w.Promise)return;function H(raw){this._h={};if(raw){var a=raw.split(/\\r?\\n/);for(var i=0;i<a.length;i++){var p=a[i].indexOf(':');if(p>0)this._h[a[i].slice(0,p).toLowerCase()]=a[i].slice(p+1).replace(/^\\s+|\\s+$/g,'');}}}H.prototype.get=function(k){return this._h[String(k).toLowerCase()]||null;};H.prototype.forEach=function(fn,ctx){for(var k in this._h)if(this._h.hasOwnProperty(k))fn.call(ctx,this._h[k],k,this);};function R(xhr,url){this.status=xhr.status===1223?204:xhr.status;this.statusText=xhr.statusText||'';this.url=url||'';this.ok=this.status>=200&&this.status<300;this.headers=new H(xhr.getAllResponseHeaders());this._text=xhr.responseText||'';}R.prototype.text=function(){return w.Promise.resolve(this._text);};R.prototype.json=function(){try{return w.Promise.resolve(JSON.parse(this._text));}catch(e){return w.Promise.reject(e);}};R.prototype.blob=function(){return w.Promise.resolve(new Blob([this._text]));};w.fetch=function(input,init){init=init||{};var url=typeof input==='string'?input:input.url;return new w.Promise(function(resolve,reject){var x=new XMLHttpRequest();x.open(init.method||'GET',url,true);var headers=init.headers||{};if(headers.forEach)headers.forEach(function(v,k){x.setRequestHeader(k,v);});else for(var k in headers)if(headers.hasOwnProperty(k))x.setRequestHeader(k,headers[k]);if(init.credentials==='include')x.withCredentials=true;x.onload=function(){resolve(new R(x,url));};x.onerror=function(){reject(new TypeError('Network request failed'));};x.ontimeout=function(){reject(new TypeError('Network request timed out'));};if(init.signal&&init.signal.aborted){reject(new Error('Aborted'));return;}x.send(init.body===undefined?null:init.body);});};})(window);</script>";
-
-@interface ATVCompatibilityURLProtocol : NSURLProtocol <NSURLConnectionDataDelegate> {
-    NSURLConnection *_connection;
-    NSURLResponse *_response;
-    NSMutableData *_data;
-}
-@end
-
-@implementation ATVCompatibilityURLProtocol
-
-+ (BOOL)canInitWithRequest:(NSURLRequest *)request {
-    if ([NSURLProtocol propertyForKey:@"ATVCompatibilityHandled" inRequest:request]) return NO;
-    NSString *scheme = request.URL.scheme.lowercaseString;
-    if (![scheme isEqualToString:@"http"] && ![scheme isEqualToString:@"https"]) return NO;
-    NSString *accept = [request valueForHTTPHeaderField:@"Accept"] ?: @"";
-    return [accept rangeOfString:@"text/html" options:NSCaseInsensitiveSearch].location != NSNotFound;
-}
-
-+ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)request { return request; }
-
-- (void)startLoading {
-    NSMutableURLRequest *request = [self.request mutableCopy];
-    [NSURLProtocol setProperty:@YES forKey:@"ATVCompatibilityHandled" inRequest:request];
-    _data = [NSMutableData data];
-    _connection = [[NSURLConnection alloc] initWithRequest:request delegate:self startImmediately:YES];
-    ATVLog(@"COMPAT: intercepting HTML response %@", request.URL.absoluteString);
-}
-
-- (void)stopLoading {
-    [_connection cancel];
-    _connection = nil;
-}
-
-- (void)connection:(NSURLConnection *)connection didReceiveResponse:(NSURLResponse *)response {
-    _response = response;
-    [_data setLength:0];
-}
-
-- (void)connection:(NSURLConnection *)connection didReceiveData:(NSData *)data {
-    [_data appendData:data];
-}
-
-- (void)connectionDidFinishLoading:(NSURLConnection *)connection {
-    NSString *mime = _response.MIMEType.lowercaseString ?: @"";
-    if ([mime containsString:@"text/html"] || [mime containsString:@"application/xhtml+xml"]) {
-        NSStringEncoding encoding = NSUTF8StringEncoding;
-        if (_response.textEncodingName.length) {
-            CFStringEncoding cfEncoding = CFStringConvertIANACharSetNameToEncoding((__bridge CFStringRef)_response.textEncodingName);
-            if (cfEncoding != kCFStringEncodingInvalidId) encoding = CFStringConvertEncodingToNSStringEncoding(cfEncoding);
-        }
-        NSString *html = [[NSString alloc] initWithData:_data encoding:encoding];
-        if (!html) html = [[NSString alloc] initWithData:_data encoding:NSUTF8StringEncoding];
-        if (html) {
-            NSRange head = [html rangeOfString:@"<head" options:NSCaseInsensitiveSearch];
-            if (head.location != NSNotFound) {
-                NSRange end = [html rangeOfString:@">" options:0 range:NSMakeRange(head.location, html.length-head.location)];
-                if (end.location != NSNotFound) html = [html stringByReplacingCharactersInRange:NSMakeRange(end.location+1, 0) withString:ATVFetchCompatibilityScript];
-                else html = [ATVFetchCompatibilityScript stringByAppendingString:html];
-            } else {
-                html = [ATVFetchCompatibilityScript stringByAppendingString:html];
-            }
-            NSData *modified = [html dataUsingEncoding:NSUTF8StringEncoding];
-            NSURL *url = _response.URL ?: self.request.URL;
-            NSDictionary *oldHeaders = [(NSHTTPURLResponse *)_response allHeaderFields];
-            NSMutableDictionary *headers = oldHeaders ? [oldHeaders mutableCopy] : [NSMutableDictionary dictionary];
-            [headers removeObjectForKey:@"Content-Length"];
-            [headers removeObjectForKey:@"content-length"];
-            [headers removeObjectForKey:@"Content-Encoding"];
-            [headers removeObjectForKey:@"content-encoding"];
-            [headers removeObjectForKey:@"Transfer-Encoding"];
-            [headers removeObjectForKey:@"transfer-encoding"];
-            [headers setObject:[NSString stringWithFormat:@"%lu", (unsigned long)modified.length] forKey:@"Content-Length"];
-            NSHTTPURLResponse *http = (NSHTTPURLResponse *)_response;
-            NSURLResponse *outResponse = http
-                ? [[NSHTTPURLResponse alloc] initWithURL:url statusCode:http.statusCode HTTPVersion:@"HTTP/1.1" headerFields:headers]
-                : [[NSURLResponse alloc] initWithURL:url MIMEType:mime expectedContentLength:(NSInteger)modified.length textEncodingName:@"utf-8"];
-            ATVLog(@"COMPAT: injected fetch polyfill into %@", url.absoluteString);
-            [self.client URLProtocol:self didReceiveResponse:outResponse cacheStoragePolicy:NSURLCacheStorageNotAllowed];
-            [self.client URLProtocol:self didLoadData:modified];
-            [self.client URLProtocolDidFinishLoading:self];
-            return;
-        }
-    }
-    [self.client URLProtocol:self didReceiveResponse:_response cacheStoragePolicy:NSURLCacheStorageAllowed];
-    [self.client URLProtocol:self didLoadData:_data];
-    [self.client URLProtocolDidFinishLoading:self];
-}
-
-- (void)connection:(NSURLConnection *)connection didFailWithError:(NSError *)error {
-    ATVLog(@"COMPAT: HTML request failed %@ error=%@", self.request.URL.absoluteString, error);
-    [self.client URLProtocol:self didFailWithError:error];
-}
-
-@end
 
 @interface ATVPhoneInputServer : NSObject {
     int _listenFD;
@@ -329,8 +230,9 @@ static NSString *const ATVFetchCompatibilityScript =
     CFTimeInterval _lastSelectActivation;
     NSMutableArray *_focusItems;
     NSInteger _focusIndex;
-    NSInteger _mode; // 0 home, 1 keyboard, 2 web, 3 favorites, 4 history
+    NSInteger _mode; // 0 home, 1 keyboard, 2 web, 3 favorites, 4 history, 5 web keyboard, 6 player, 7 settings, 8 language, 9 user-agent, 10 search engine
     NSInteger _historyPageOffset;
+    NSString *_settingsNotice;
     NSMutableArray *_favorites;
     NSMutableArray *_history;
     NSMutableString *_address;
@@ -356,13 +258,8 @@ static NSString *const ATVFetchCompatibilityScript =
 - (instancetype)init {
     self = [super init];
     if (self) {
-        // First compatibility pass: request the site's iPad layout instead of
-        // its desktop layout. The WebKit engine itself still comes from tvOS.
-        NSDictionary *defaults = @{
-            @"UserAgent": ATVBrowserTabletUserAgent
-        };
-        [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
-        ATVLog(@"Using legacy UIWebView engine for Apple TV 3 compatibility");
+        ATVCompatibilityInit();
+        ATVLog(@"Using legacy UIWebView engine for Apple TV 3 compatibility (UA=%@)", ATVCurrentUserAgentProfile());
 
         NSUserDefaults *store = [NSUserDefaults standardUserDefaults];
         NSArray *savedFavorites = [store arrayForKey:@"ATVBrowserFavorites"];
@@ -373,8 +270,10 @@ static NSString *const ATVFetchCompatibilityScript =
         _address = [NSMutableString string];
         _focusIndex = 0;
         _mode = 0;
-        BOOL compatProtocolRegistered = [NSURLProtocol registerClass:[ATVCompatibilityURLProtocol class]];
-        ATVLog(@"COMPAT: HTML fetch adapter registration=%@", compatProtocolRegistered ? @"YES" : @"NO");
+        [[NSNotificationCenter defaultCenter] addObserver:self
+                                                 selector:@selector(handleMemoryWarning:)
+                                                     name:UIApplicationDidReceiveMemoryWarningNotification
+                                                   object:nil];
         _phoneInputServer = [[ATVPhoneInputServer alloc] init];
         __weak typeof(self) weakSelf = self;
         _phoneInputServer.onURL = ^(NSString *url) { [weakSelf openAddressFromPhone:url]; };
@@ -382,6 +281,21 @@ static NSString *const ATVFetchCompatibilityScript =
         ATVLog(@"ATV Browser: native browser interface initialized");
     }
     return self;
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    [_loadingProgressTimer invalidate];
+    [_loadingHideTimer invalidate];
+    [_nativePlayerStatusTimer invalidate];
+    [_phoneInputServer stop];
+}
+
+- (void)handleMemoryWarning:(NSNotification *)notification {
+    (void)notification;
+    [[NSURLCache sharedURLCache] removeAllCachedResponses];
+    ATVLog(@"MEMORY: received memory warning, flushed NSURLCache (blocked=%lu)",
+           (unsigned long)ATVAdBlockBlockedCount());
 }
 
 - (void)didAppear {
@@ -811,13 +725,15 @@ static NSString *const ATVFetchCompatibilityScript =
 
         NSURL *url = [NSURL URLWithString:_address];
         if (url && url.scheme.length) {
-            ATVLog(@"Browser: loading %@ (tablet User-Agent)", _address);
+            NSString *ua = ATVCurrentUserAgent();
+            ATVLog(@"Browser: loading %@ (UA profile=%@ adblock=%@)",
+                   _address, ATVCurrentUserAgentProfile(), ATVAdBlockIsEnabled() ? @"ON" : @"OFF");
             NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url
                                                                    cachePolicy:NSURLRequestUseProtocolCachePolicy
                                                                timeoutInterval:35.0];
             // Explicit request headers override the NSUserDefaults UserAgent.
-            // Keep this in sync so the tablet compatibility mode is actually used.
-            [request setValue:ATVBrowserTabletUserAgent forHTTPHeaderField:@"User-Agent"];
+            // Keep this in sync with the active profile.
+            [request setValue:ua forHTTPHeaderField:@"User-Agent"];
             [_webView loadRequest:request];
         } else {
             ATVLog(@"Browser: invalid URL %@", _address);
@@ -867,13 +783,37 @@ static NSString *const ATVFetchCompatibilityScript =
         }
         [self button:ATVText("list.backHome") frame:CGRectMake(left, h-145, 330, 82) tag:10];
     } else if (_mode == 7) {
-        [self label:ATVText("settings.title") frame:CGRectMake(left, 100, 1000, 84) size:60 color:ATVColor(245,249,253)];
-        [self label:ATVText("settings.description") frame:CGRectMake(left, 190, right-left, 48) size:25 color:ATVColor(173,198,219)];
+        [self label:ATVText("settings.title") frame:CGRectMake(left, 56, 1000, 74) size:54 color:ATVColor(245,249,253)];
+        [self label:_settingsNotice.length ? _settingsNotice : ATVText("settings.description")
+              frame:CGRectMake(left, 134, right-left, 42) size:23 color:_settingsNotice.length ? ATVColor(110,215,155) : ATVColor(173,198,219)];
+
         NSString *languageName = ATVLocalized([@"language." stringByAppendingString:ATVLanguageCode()]);
         UIButton *language = [self button:[NSString stringWithFormat:@"%@\n%@", ATVText("settings.language"), languageName]
-                                    frame:CGRectMake(left, 285, right-left, 150) tag:700];
-        language.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:30] ?: [UIFont boldSystemFontOfSize:30];
-        [self button:ATVText("list.backHome") frame:CGRectMake(left, h-145, 360, 82) tag:10];
+                                    frame:CGRectMake(left, 198, right-left, 112) tag:700];
+        language.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:27] ?: [UIFont boldSystemFontOfSize:27];
+
+        NSString *adblockState = ATVAdBlockIsEnabled() ? ATVText("settings.on") : ATVText("settings.off");
+        NSString *adblockTitle = [NSString stringWithFormat:@"%@\n%@ (%@: %lu)",
+                                  ATVText("settings.adblock"), adblockState,
+                                  ATVText("settings.blockedCount"), (unsigned long)ATVAdBlockBlockedCount()];
+        UIButton *adblock = [self button:adblockTitle frame:CGRectMake(left, 326, right-left, 112) tag:701];
+        adblock.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:27] ?: [UIFont boldSystemFontOfSize:27];
+
+        NSString *uaName = ATVLocalized([@"ua." stringByAppendingString:ATVCurrentUserAgentProfile()]);
+        UIButton *uaButton = [self button:[NSString stringWithFormat:@"%@\n%@", ATVText("settings.userAgent"), uaName]
+                                    frame:CGRectMake(left, 454, right-left, 112) tag:702];
+        uaButton.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:27] ?: [UIFont boldSystemFontOfSize:27];
+
+        NSString *searchName = ATVLocalized([@"search." stringByAppendingString:ATVCurrentSearchEngine()]);
+        UIButton *searchButton = [self button:[NSString stringWithFormat:@"%@\n%@", ATVText("settings.searchEngine"), searchName]
+                                        frame:CGRectMake(left, 582, right-left, 112) tag:704];
+        searchButton.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:27] ?: [UIFont boldSystemFontOfSize:27];
+
+        UIButton *clearCache = [self button:ATVText("settings.clearCache")
+                                      frame:CGRectMake(left, 710, right-left, 98) tag:703];
+        clearCache.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:27] ?: [UIFont boldSystemFontOfSize:27];
+
+        [self button:ATVText("list.backHome") frame:CGRectMake(left, h-125, 360, 74) tag:10];
     } else if (_mode == 8) {
         [self label:ATVText("language.title") frame:CGRectMake(left, 70, 1100, 84) size:58 color:ATVColor(245,249,253)];
         NSArray *codes = @[@"it", @"en", @"de", @"fr", @"es"];
@@ -885,6 +825,32 @@ static NSString *const ATVFetchCompatibilityScript =
             option.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:30] ?: [UIFont boldSystemFontOfSize:30];
         }
         [self button:ATVText("settings.back") frame:CGRectMake(left, h-100, 360, 70) tag:10];
+    } else if (_mode == 9) {
+        [self label:ATVText("ua.title") frame:CGRectMake(left, 70, 1100, 84) size:56 color:ATVColor(245,249,253)];
+        [self label:ATVText("ua.description") frame:CGRectMake(left, 152, right-left, 44) size:23 color:ATVColor(173,198,219)];
+        NSArray *profiles = ATVAvailableUserAgentProfiles();
+        NSString *current = ATVCurrentUserAgentProfile();
+        for (NSInteger i = 0; i < (NSInteger)profiles.count; i++) {
+            NSString *profile = [profiles objectAtIndex:i];
+            NSString *name = ATVLocalized([@"ua." stringByAppendingString:profile]);
+            if ([profile isEqualToString:current]) name = [NSString stringWithFormat:@"✓  %@", name];
+            UIButton *option = [self button:name frame:CGRectMake(left, 230+i*130, right-left, 98) tag:900+i];
+            option.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:29] ?: [UIFont boldSystemFontOfSize:29];
+        }
+        [self button:ATVText("settings.back") frame:CGRectMake(left, h-115, 360, 74) tag:10];
+    } else if (_mode == 10) {
+        [self label:ATVText("search.title") frame:CGRectMake(left, 70, 1100, 84) size:56 color:ATVColor(245,249,253)];
+        [self label:ATVText("search.description") frame:CGRectMake(left, 152, right-left, 44) size:23 color:ATVColor(173,198,219)];
+        NSArray *engines = ATVAvailableSearchEngines();
+        NSString *current = ATVCurrentSearchEngine();
+        for (NSInteger i = 0; i < (NSInteger)engines.count; i++) {
+            NSString *engine = [engines objectAtIndex:i];
+            NSString *name = ATVLocalized([@"search." stringByAppendingString:engine]);
+            if ([engine isEqualToString:current]) name = [NSString stringWithFormat:@"✓  %@", name];
+            UIButton *option = [self button:name frame:CGRectMake(left, 240+i*140, right-left, 106) tag:1000+i];
+            option.titleLabel.font = [UIFont fontWithName:@"HelveticaNeue-Medium" size:29] ?: [UIFont boldSystemFontOfSize:29];
+        }
+        [self button:ATVText("settings.back") frame:CGRectMake(left, h-115, 360, 74) tag:10];
     }
     [self updateFocus];
 }
@@ -897,14 +863,12 @@ static NSString *const ATVFetchCompatibilityScript =
         return;
     }
     if ([candidate rangeOfCharacterFromSet:[NSCharacterSet whitespaceCharacterSet]].location != NSNotFound) {
-        NSString *escaped = [candidate stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-        candidate = [NSString stringWithFormat:@"https://www.google.com/search?q=%@", escaped ?: candidate];
+        candidate = ATVSearchURLForQuery(candidate);
     } else if (![candidate containsString:@"://"]) {
         if ([candidate rangeOfString:@"."].location != NSNotFound) {
             candidate = [@"https://" stringByAppendingString:candidate];
         } else {
-            NSString *escaped = [candidate stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-            candidate = [NSString stringWithFormat:@"https://www.google.com/search?q=%@", escaped ?: candidate];
+            candidate = ATVSearchURLForQuery(candidate);
         }
     }
     [_address setString:candidate];
@@ -1125,8 +1089,34 @@ static NSString *const ATVFetchCompatibilityScript =
     }
 
     if (_mode == 7) {
-        if (tag == 10) _mode = 0;
-        else if (tag == 700) _mode = 8;
+        NSInteger restoreFocus = _focusIndex;
+        if (tag == 10) {
+            _settingsNotice = nil;
+            _mode = 0;
+        } else if (tag == 700) {
+            _settingsNotice = nil;
+            _mode = 8;
+        } else if (tag == 701) {
+            ATVSetAdBlockEnabled(!ATVAdBlockIsEnabled());
+            _settingsNotice = nil;
+            [self renderCurrentScreen];
+            _focusIndex = MIN(restoreFocus, MAX(0, (NSInteger)_focusItems.count - 1));
+            [self updateFocus];
+            return;
+        } else if (tag == 702) {
+            _settingsNotice = nil;
+            _mode = 9;
+        } else if (tag == 704) {
+            _settingsNotice = nil;
+            _mode = 10;
+        } else if (tag == 703) {
+            ATVClearBrowserCacheAndCookies();
+            _settingsNotice = ATVText("settings.cacheCleared");
+            [self renderCurrentScreen];
+            _focusIndex = MIN(restoreFocus, MAX(0, (NSInteger)_focusItems.count - 1));
+            [self updateFocus];
+            return;
+        }
         [self renderCurrentScreen];
         return;
     }
@@ -1137,6 +1127,32 @@ static NSString *const ATVFetchCompatibilityScript =
         } else if (tag >= 800 && tag <= 804) {
             NSArray *codes = @[@"it", @"en", @"de", @"fr", @"es"];
             [[NSUserDefaults standardUserDefaults] setObject:[codes objectAtIndex:tag-800] forKey:@"ATVBrowserLanguage"];
+            _mode = 7;
+        }
+        [self renderCurrentScreen];
+        return;
+    }
+
+    if (_mode == 9) {
+        NSArray *profiles = ATVAvailableUserAgentProfiles();
+        if (tag == 10) {
+            _mode = 7;
+        } else if (tag >= 900 && tag < 900 + (NSInteger)profiles.count) {
+            ATVSetUserAgentProfile([profiles objectAtIndex:tag - 900]);
+            _settingsNotice = ATVText("ua.saved");
+            _mode = 7;
+        }
+        [self renderCurrentScreen];
+        return;
+    }
+
+    if (_mode == 10) {
+        NSArray *engines = ATVAvailableSearchEngines();
+        if (tag == 10) {
+            _mode = 7;
+        } else if (tag >= 1000 && tag < 1000 + (NSInteger)engines.count) {
+            ATVSetSearchEngine([engines objectAtIndex:tag - 1000]);
+            _settingsNotice = ATVText("search.saved");
             _mode = 7;
         }
         [self renderCurrentScreen];
@@ -1486,8 +1502,11 @@ static NSString *const ATVFetchCompatibilityScript =
 
     if (key == ATVKeyMenu) {
         if (_mode == 1) _mode = 0;
-        else if (_mode == 8) _mode = 7;
-        else if (_mode != 0) _mode = 0;
+        else if (_mode == 8 || _mode == 9 || _mode == 10) _mode = 7;
+        else if (_mode != 0) {
+            if (_mode == 7) _settingsNotice = nil;
+            _mode = 0;
+        }
         else return NO;
         [self renderCurrentScreen];
         return YES;
@@ -1500,7 +1519,7 @@ static NSString *const ATVFetchCompatibilityScript =
         return YES;
     }
 
-    NSInteger columns = ((_mode == 3 || _mode == 4 || _mode == 7 || _mode == 8) ? 1 : (_mode == 0 ? 4 : 3));
+    NSInteger columns = ((_mode == 3 || _mode == 4 || _mode == 7 || _mode == 8 || _mode == 9 || _mode == 10) ? 1 : (_mode == 0 ? 4 : 3));
     if (key == ATVKeyLeft) {
         _focusIndex = MAX(0, _focusIndex-1);
     } else if (key == ATVKeyRight) {
@@ -1568,7 +1587,8 @@ static NSString *const ATVFetchCompatibilityScript =
         if (![_history containsObject:loadedURL]) [_history insertObject:[loadedURL copy] atIndex:0];
         if (_history.count > 50) [_history removeLastObject];
         [[NSUserDefaults standardUserDefaults] setObject:_history forKey:@"ATVBrowserHistory"];
-        ATVLog(@"Main document loaded and recorded: %@", loadedURL);
+        ATVLog(@"Main document loaded and recorded: %@ (adblock_blocked=%lu)",
+           loadedURL, (unsigned long)ATVAdBlockBlockedCount());
     }
     ATVLog(@"Web navigation finished: %@", _address);
     [self finishLoadingBar];
@@ -1590,10 +1610,53 @@ static NSString *const ATVFetchCompatibilityScript =
     [self recordLoadedURL:loadedURL ?: webView.request.URL.absoluteString];
 }
 
+- (NSString *)escapeHTML:(NSString *)text {
+    if (!text.length) return @"";
+    NSString *escaped = [text stringByReplacingOccurrencesOfString:@"&" withString:@"&amp;"];
+    escaped = [escaped stringByReplacingOccurrencesOfString:@"<" withString:@"&lt;"];
+    escaped = [escaped stringByReplacingOccurrencesOfString:@">" withString:@"&gt;"];
+    escaped = [escaped stringByReplacingOccurrencesOfString:@"\"" withString:@"&quot;"];
+    return escaped;
+}
+
+- (void)showErrorPageForURL:(NSString *)failingURL error:(NSError *)error {
+    if (!_webView) return;
+    NSString *title = ATVText("error.networkTitle");
+    NSString *body = ATVText("error.networkBody");
+    if (error.code == NSURLErrorSecureConnectionFailed ||
+        error.code == NSURLErrorServerCertificateHasBadDate ||
+        error.code == NSURLErrorServerCertificateUntrusted ||
+        error.code == NSURLErrorServerCertificateHasUnknownRoot ||
+        error.code == NSURLErrorServerCertificateNotYetValid) {
+        title = ATVText("error.sslTitle");
+        body = ATVText("error.sslBody");
+    }
+    NSString *safeTitle = [self escapeHTML:title];
+    NSString *safeBody = [self escapeHTML:body];
+    NSString *safeURL = [self escapeHTML:failingURL ?: _address];
+    NSString *safeDetail = [self escapeHTML:error.localizedDescription ?: @""];
+    NSString *html = [NSString stringWithFormat:
+        @"<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"
+         "<style>body{margin:0;padding:8%% 10%%;background:#0b1320;color:#eaf2fa;font-family:-apple-system,HelveticaNeue,Arial,sans-serif;}"
+         ".card{background:#122639;border:2px solid #2daaeb;border-radius:14px;padding:36px 42px;max-width:920px;}"
+         "h1{margin:0 0 18px;font-size:38px;color:#5acaff;}"
+         "p{margin:0 0 18px;font-size:24px;line-height:1.45;color:#dbe7f3;}"
+         ".meta{font-size:18px;color:#93adc6;word-break:break-all;margin-top:22px;padding-top:16px;border-top:1px solid #294560;}"
+         "</style></head><body><div class='card'><h1>%@</h1><p>%@</p><div class='meta'>%@<br>Code %ld: %@</div></div></body></html>",
+        safeTitle, safeBody, safeURL, (long)error.code, safeDetail];
+    [_webView loadHTMLString:html baseURL:nil];
+}
+
 - (void)webView:(UIWebView *)webView didFailLoadWithError:(NSError *)error {
     if (error.code != NSURLErrorCancelled) {
         ATVLog(@"Web navigation error %ld: %@", (long)error.code, error.localizedDescription);
         [self finishLoadingBar];
+        NSString *failingURL = [error.userInfo objectForKey:NSURLErrorFailingURLStringKey] ?: @"";
+        BOOL isInternalScheme = [failingURL.lowercaseString hasPrefix:@"atvbrowser-log://"];
+        BOOL isFrameInterrupt = ([error.domain isEqualToString:@"WebKitErrorDomain"] && error.code == 102);
+        if (!isInternalScheme && !isFrameInterrupt && !webView.isLoading) {
+            [self showErrorPageForURL:failingURL error:error];
+        }
     } else if (!webView.isLoading) {
         [self finishLoadingBar];
     }
