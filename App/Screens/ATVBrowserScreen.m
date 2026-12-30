@@ -1651,7 +1651,7 @@ static NSString *ATVLocalized(NSString *key) {
     if (error.code != NSURLErrorCancelled) {
         ATVLog(@"Web navigation error %ld: %@", (long)error.code, error.localizedDescription);
         [self finishLoadingBar];
-        NSString *failingURL = [error.userInfo objectForKey:NSURLErrorFailingURLStringKey] ?: @"";
+        NSString *failingURL = [error.userInfo objectForKey:NSURLErrorFailingURLStringErrorKey] ?: @"";
         BOOL isInternalScheme = [failingURL.lowercaseString hasPrefix:@"atvbrowser-log://"];
         BOOL isFrameInterrupt = ([error.domain isEqualToString:@"WebKitErrorDomain"] && error.code == 102);
         if (!isInternalScheme && !isFrameInterrupt && !webView.isLoading) {

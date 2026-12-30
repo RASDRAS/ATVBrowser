@@ -90,7 +90,7 @@ shasum -a 256 /tmp/ATVBrowser-0.4.0.tar.gz
 Expected SHA-256:
 
 ```text
-<SHA256_FROM_ATVBrowser-0.4.0.tar.gz.sha256>
+20c522366638b95023f7c82275deaf50dd12e8abc8e836cca23b76000e5a0075
 ```
 
 Transfer the archive and connect to the Apple TV, replacing `<APPLE_TV_IP>` with its address:
